@@ -15,6 +15,8 @@ export class Transaction {
     public readonly account: Account,
     public readonly updatedAt: Date,
     public readonly dueDate: Date,
-    public readonly settled: boolean
+    public readonly settled: boolean,
+    /** Liga os dois lançamentos de uma transferência entre contas. */
+    public readonly transferId?: string,
   ) {}
 }

@@ -329,6 +329,69 @@ describe('Transactions integration', () => {
     });
   });
 
+  describe('transferência: par ligado por transferId', () => {
+    const setupTransfer = async (suffix: string) => {
+      const debitAccount = await accountRepository.create({ id: `pair-debit-${suffix}`, name: `Origem ${suffix}`, description: undefined, updatedAt: new Date() });
+      const creditAccount = await accountRepository.create({ id: `pair-credit-${suffix}`, name: `Destino ${suffix}`, description: undefined, updatedAt: new Date() });
+      const item = await transactionItemRepository.create(new TransactionItem(`pair-item-${suffix}`, 'Item', undefined, new Date()));
+      const response = await request(app.getHttpServer())
+        .post('/transactions/transfer')
+        .send({
+          debitAccountId: debitAccount.id,
+          creditAccountId: creditAccount.id,
+          categoryId: '12',
+          transactionItemId: item.id,
+          description: 'Reserva',
+          transactionDate: '2024-06-10',
+          amount: 300,
+        })
+        .expect(201);
+      return { response, debitAccount, item };
+    };
+
+    it('aplica padrões (dueDate = transactionDate, settled = true) e liga o par', async () => {
+      const { response } = await setupTransfer('defaults');
+      const { debit, credit } = response.body;
+      expect(debit.transferId).toBeDefined();
+      expect(debit.transferId).toBe(credit.transferId);
+      expect(debit).toMatchObject({ settled: true, description: 'Reserva' });
+      expect(String(debit.dueDate)).toBe(String(debit.transactionDate));
+    });
+
+    it('retorna 400 quando origem e destino são a mesma conta', async () => {
+      const account = await accountRepository.create({ id: 'pair-same', name: 'Mesma', description: undefined, updatedAt: new Date() });
+      const item = await transactionItemRepository.create(new TransactionItem('pair-same-item', 'Item', undefined, new Date()));
+      await request(app.getHttpServer())
+        .post('/transactions/transfer')
+        .send({ debitAccountId: account.id, creditAccountId: account.id, categoryId: '12', transactionItemId: item.id, transactionDate: '2024-06-10', amount: 50 })
+        .expect(400);
+    });
+
+    it('DELETE de um lado remove os dois lançamentos', async () => {
+      const { response } = await setupTransfer('delete');
+      const { debit, credit } = response.body;
+
+      await request(app.getHttpServer()).delete(`/transactions/${credit.id}`).expect(204);
+
+      const repo = dataSource.getRepository(TransactionEntity);
+      expect(await repo.findOne({ where: { id: debit.id } })).toBeNull();
+      expect(await repo.findOne({ where: { id: credit.id } })).toBeNull();
+    });
+
+    it('PUT em lançamento de transferência retorna 400 e não altera nada', async () => {
+      const { response, debitAccount, item } = await setupTransfer('update');
+      const { debit } = response.body;
+
+      await request(app.getHttpServer())
+        .put(`/transactions/${debit.id}`)
+        .send({ amount: 999, type: 'expense', categoryId: '12', transactionItemId: item.id, accountId: debitAccount.id, transactionDate: '2024-06-10', settled: true })
+        .expect(400);
+
+      const stored = await dataSource.getRepository(TransactionEntity).findOne({ where: { id: debit.id } });
+      expect(Number(stored?.amount)).toBe(300);
+    });
+  });
+
   describe('GET /transactions/strategic-view', () => {
     it('should return flat list with resolved names for transactions in period', async () => {
       const account = await accountRepository.create({

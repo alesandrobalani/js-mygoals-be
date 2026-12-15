@@ -53,4 +53,8 @@ export class TransactionEntity {
 
   @Column({type: 'boolean'})
   settled!: boolean;
+
+  /** Mesmo valor nos dois lançamentos de uma transferência; nulo nos demais. */
+  @Column({ type: 'uuid', nullable: true })
+  transferId?: string | null;
 }
