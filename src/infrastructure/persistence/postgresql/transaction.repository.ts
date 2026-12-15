@@ -18,17 +18,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
   async create(transaction: Transaction): Promise<Transaction> {
     this.logger.debug(`Creating transaction in database: ${transaction.id}`, 'PostgreSQLTransactionRepository');
 
-    const entity = new TransactionEntity();
-    entity.id = transaction.id;
-    entity.description = transaction.description ?? null;
-    entity.amount = transaction.amount;
-    entity.type = transaction.type;
-    entity.categoryId = transaction.category.id;
-    entity.transactionItemId = transaction.transactionItem.id;
-    entity.accountId = transaction.account.id;
-    entity.transactionDate = transaction.transactionDate;
-    entity.dueDate = transaction.dueDate;
-    entity.settled = transaction.settled;
+    const entity = this.toEntity(transaction);
 
     try {
       const savedEntity = await this.transactionRepository.save(entity);
@@ -42,24 +32,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
         throw new Error(`Failed to load saved transaction ${savedEntity.id}`);
       }
 
-      return {
-        id: loadedEntity.id,
-        description: loadedEntity.description || undefined,
-        amount: loadedEntity.amount,
-        type: loadedEntity.type,
-        category: loadedEntity.category,
-        transactionItem: new TransactionItem(
-          loadedEntity.transactionItem.id,
-          loadedEntity.transactionItem.name,
-          loadedEntity.transactionItem.description,
-          loadedEntity.transactionItem.updatedAt,
-        ),
-        transactionDate: loadedEntity.transactionDate,
-        account: loadedEntity.account,
-        updatedAt: loadedEntity.updatedAt,
-        dueDate: loadedEntity.dueDate || loadedEntity.transactionDate,
-        settled: loadedEntity.settled
-      };
+      return this.toDomain(loadedEntity);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
@@ -71,39 +44,10 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
   async createPair(debit: Transaction, credit: Transaction): Promise<TransferResult> {
     this.logger.debug(`Creating transfer pair: debit=${debit.id}, credit=${credit.id}`, 'PostgreSQLTransactionRepository');
 
-    const toEntity = (t: Transaction): TransactionEntity => {
-      const e = new TransactionEntity();
-      e.id = t.id;
-      e.description = t.description ?? null;
-      e.amount = t.amount;
-      e.type = t.type;
-      e.categoryId = t.category.id;
-      e.transactionItemId = t.transactionItem.id;
-      e.accountId = t.account.id;
-      e.transactionDate = t.transactionDate;
-      e.dueDate = t.dueDate;
-      e.settled = t.settled;
-      return e;
-    };
-
-    const toDomain = (e: TransactionEntity): Transaction => ({
-      id: e.id,
-      description: e.description || undefined,
-      amount: e.amount,
-      type: e.type,
-      category: e.category,
-      transactionItem: new TransactionItem(e.transactionItem.id, e.transactionItem.name, e.transactionItem.description, e.transactionItem.updatedAt),
-      transactionDate: e.transactionDate,
-      account: e.account,
-      updatedAt: e.updatedAt,
-      dueDate: e.dueDate || e.transactionDate,
-      settled: e.settled,
-    });
-
     try {
       const [savedDebitId, savedCreditId] = await this.transactionRepository.manager.transaction(async (manager) => {
-        const savedDebit = await manager.save(TransactionEntity, toEntity(debit));
-        const savedCredit = await manager.save(TransactionEntity, toEntity(credit));
+        const savedDebit = await manager.save(TransactionEntity, this.toEntity(debit));
+        const savedCredit = await manager.save(TransactionEntity, this.toEntity(credit));
         return [savedDebit.id, savedCredit.id];
       });
 
@@ -117,7 +61,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
       }
 
       this.logger.debug(`Transfer pair created: debit=${savedDebitId}, credit=${savedCreditId}`, 'PostgreSQLTransactionRepository');
-      return { debit: toDomain(debitEntity), credit: toDomain(creditEntity) };
+      return { debit: this.toDomain(debitEntity), credit: this.toDomain(creditEntity) };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
@@ -156,24 +100,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
         throw new Error(`Failed to load updated transaction ${savedEntity.id}`);
       }
 
-      return {
-        id: loadedEntity.id,
-        description: loadedEntity.description || undefined,
-        amount: loadedEntity.amount,
-        type: loadedEntity.type,
-        category: loadedEntity.category,
-        transactionItem: new TransactionItem(
-          loadedEntity.transactionItem.id,
-          loadedEntity.transactionItem.name,
-          loadedEntity.transactionItem.description,
-          loadedEntity.transactionItem.updatedAt,
-        ),
-        transactionDate: loadedEntity.transactionDate,
-        account: loadedEntity.account,
-        updatedAt: loadedEntity.updatedAt,
-        dueDate: loadedEntity.dueDate || loadedEntity.transactionDate,
-        settled: loadedEntity.settled,
-      };
+      return this.toDomain(loadedEntity);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
@@ -191,24 +118,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
       });
       this.logger.debug(`Retrieved ${entities.length} transactions from database`, 'PostgreSQLTransactionRepository');
 
-      return entities.map(entity => ({
-        id: entity.id,
-        description: entity.description || undefined,
-        amount: entity.amount,
-        type: entity.type,
-        category: entity.category,
-        transactionItem: new TransactionItem(
-          entity.transactionItem.id,
-          entity.transactionItem.name,
-          entity.transactionItem.description,
-          entity.transactionItem.updatedAt,
-        ),
-        transactionDate: entity.transactionDate,
-        account: entity.account,
-        updatedAt: entity.updatedAt,
-        dueDate: entity.dueDate || entity.transactionDate,
-        settled: entity.settled
-      }));
+      return entities.map(entity => this.toDomain(entity));
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
@@ -231,24 +141,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
       }
 
       this.logger.debug(`Transaction found: ${id}`, 'PostgreSQLTransactionRepository');
-      return {
-        id: entity.id,
-        description: entity.description || undefined,
-        amount: entity.amount,
-        type: entity.type,
-        category: entity.category,
-        transactionItem: new TransactionItem(
-          entity.transactionItem.id,
-          entity.transactionItem.name,
-          entity.transactionItem.description,
-          entity.transactionItem.updatedAt,
-        ),
-        transactionDate: entity.transactionDate,
-        account: entity.account,
-        updatedAt: entity.updatedAt,
-        dueDate: entity.dueDate || entity.transactionDate,
-        settled: entity.settled
-      };
+      return this.toDomain(entity);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       const errorStack = error instanceof Error ? error.stack : undefined;
@@ -259,6 +152,13 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
   
   async delete(id: string): Promise<void> {
     await this.transactionRepository.delete(id);
+  }
+
+  async deleteByTransferId(transferId: string): Promise<number> {
+    this.logger.debug(`Deleting transfer pair: transferId=${transferId}`, 'PostgreSQLTransactionRepository');
+    // Um único DELETE já é atômico: os dois lados da transferência saem juntos.
+    const result = await this.transactionRepository.delete({ transferId });
+    return result.affected ?? 0;
   }
 
   async existsByAccountId(accountId: string): Promise<boolean> {
@@ -282,24 +182,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
       take: limit,
     });
 
-    const data = entities.map(entity => ({
-      id: entity.id,
-      description: entity.description || undefined,
-      amount: entity.amount,
-      type: entity.type,
-      category: entity.category,
-      transactionItem: new TransactionItem(
-        entity.transactionItem.id,
-        entity.transactionItem.name,
-        entity.transactionItem.description,
-        entity.transactionItem.updatedAt,
-      ),
-      transactionDate: entity.transactionDate,
-      account: entity.account,
-      updatedAt: entity.updatedAt,
-      dueDate: entity.dueDate || entity.transactionDate,
-      settled: entity.settled
-    }));
+    const data = entities.map(entity => this.toDomain(entity));
 
     return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
@@ -313,24 +196,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
       order: { dueDate: 'DESC' },
     });
 
-    return entities.map(entity => ({
-      id: entity.id,
-      description: entity.description || undefined,
-      amount: entity.amount,
-      type: entity.type,
-      category: entity.category,
-      transactionItem: new TransactionItem(
-        entity.transactionItem.id,
-        entity.transactionItem.name,
-        entity.transactionItem.description,
-        entity.transactionItem.updatedAt,
-      ),
-      transactionDate: entity.transactionDate,
-      account: entity.account,
-      updatedAt: entity.updatedAt,
-      dueDate: entity.dueDate || entity.transactionDate,
-      settled: entity.settled,
-    }));
+    return entities.map(entity => this.toDomain(entity));
   }
 
   async findByIds(ids: string[]): Promise<Transaction[]> {
@@ -389,6 +255,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
     entity.transactionDate = transaction.transactionDate;
     entity.dueDate = transaction.dueDate;
     entity.settled = transaction.settled;
+    entity.transferId = transaction.transferId ?? null;
     return entity;
   }
 
@@ -410,6 +277,7 @@ export class PostgreSQLTransactionRepository implements TransactionRepository {
       updatedAt: entity.updatedAt,
       dueDate: entity.dueDate || entity.transactionDate,
       settled: entity.settled,
+      transferId: entity.transferId ?? undefined,
     };
   }
 

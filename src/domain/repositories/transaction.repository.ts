@@ -56,4 +56,6 @@ export interface TransactionRepository {
   /** Grava todos os lançamentos em uma única transação de banco (tudo ou nada). */
   createMany(transactions: Transaction[]): Promise<void>;
   delete(id: string): Promise<void>;
+  /** Remove todos os lançamentos com o `transferId` informado (o par da transferência). Retorna quantos foram removidos. */
+  deleteByTransferId(transferId: string): Promise<number>;
 }

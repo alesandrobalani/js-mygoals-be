@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { UpdateTransactionDto } from '../../dto/update-transaction.dto';
 import { Transaction } from '../../domain/entities/transaction.entity';
 import { TransactionRepository } from '../../domain/repositories/transaction.repository';
@@ -31,6 +31,9 @@ export class UpdateTransactionUseCase {
     const existing = await this.transactionRepository.findById(input.id);
     if (!existing) {
       throw new NotFoundException(`Transaction with ID "${input.id}" not found`);
+    }
+    if (existing.transferId) {
+      throw new BadRequestException('Transfer transactions cannot be edited; delete the transfer and create it again');
     }
 
     const category = await this.categoryRepository.findById(input.categoryId);
