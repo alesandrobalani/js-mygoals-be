@@ -124,17 +124,18 @@ curl -X POST http://localhost:3000/transactions/transfer \
     "creditAccountId": "<id-da-conta-destino>",
     "categoryId": "<id-de-categoria-com-isTransfer-true>",
     "transactionItemId": "<id-do-item>",
+    "description": "Reserva de emergência",
     "transactionDate": "2024-06-01",
-    "dueDate": "2024-06-01",
-    "amount": 1000.00,
-    "settled": true
+    "amount": 1000.00
   }'
 ```
 Retorna `201 Created` com `{ "debit": {...}, "credit": {...} }`.
 Regras:
-- Todos os campos são obrigatórios
+- `description`, `dueDate` (padrão: `transactionDate`) e `settled` (padrão: `true`) são opcionais
 - A categoria deve ter `isTransfer: true` (retorna 400 caso contrário)
-- Contas ou categoria inexistentes retornam 400
+- Contas, categoria ou item inexistentes retornam 400; origem igual ao destino também
+- As duas transações recebem o mesmo `transferId` e são gravadas atomicamente
+- Excluir qualquer um dos lados (`DELETE /transactions/:id`) remove o par; editar (`PUT`) retorna 400
 
 ### Copiar lançamentos para competências futuras
 Prévia (nada é gravado):

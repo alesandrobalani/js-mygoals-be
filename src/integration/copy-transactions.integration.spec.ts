@@ -176,9 +176,10 @@ describe('POST /transactions/copy (integration)', () => {
 
     it('retorna 400 com transferIds para transferências e não cria nada', async () => {
       const id = await createTransaction();
+      const destination = await accountRepository.create({ id: randomUUID(), name: 'Destino', description: undefined, updatedAt: new Date() });
       const transfer = await http().post('/transactions/transfer').send({
         debitAccountId: accountId,
-        creditAccountId: accountId,
+        creditAccountId: destination.id,
         categoryId: '12',
         transactionItemId: itemId,
         transactionDate: '2027-01-10',

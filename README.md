@@ -40,10 +40,16 @@ API padrão: `http://localhost:3000`
 
 ## Transferência entre Contas
 - Endpoint: `POST /transactions/transfer`
-- Todos os campos são obrigatórios: `debitAccountId`, `creditAccountId`, `categoryId`, `transactionItemId`, `transactionDate`, `dueDate`, `amount`, `settled`
+- Obrigatórios: `debitAccountId` (origem), `creditAccountId` (destino), `categoryId`, `transactionItemId`, `transactionDate`, `amount`
+- Opcionais: `description`, `dueDate` (padrão: `transactionDate`), `settled` (padrão: `true`)
+- Origem e destino iguais retornam 400
 - A categoria informada (`categoryId`) deve ter `isTransfer: true`; caso contrário, retorna 400
 - Recursos não encontrados (categoria, contas, item) retornam 400
-- Ao criar uma transferência são geradas duas transações: uma de **despesa** (`expense`) na conta debitada e uma de **receita** (`income`) na conta creditada
+- Ao criar uma transferência são geradas duas transações, gravadas atomicamente (tudo ou nada): uma de **despesa** (`expense`) na conta debitada e uma de **receita** (`income`) na conta creditada
+- As duas transações compartilham o mesmo `transferId` (retornado na resposta e nas listagens)
+- `DELETE /transactions/:id` de qualquer um dos lados remove **as duas** transações
+- Transações de transferência não podem ser editadas: `PUT /transactions/:id` retorna 400 (exclua e crie de novo)
+- A migration `SeedTransferCategory` cria a categoria "Transferência" (`isTransfer: true`) se não houver nenhuma
 - Transferências são excluídas dos sumários de receita/despesa
 
 ## Cópia de Lançamentos para Competências Futuras
@@ -103,7 +109,7 @@ A API utiliza JWT (JSON Web Tokens) com refresh token rotation e controle de ace
 
 ### Recursos financeiros (roles `user` e `admin`)
 - POST `/transactions` - cria transação (body: description?, amount, type, categoryId, transactionItemId, transactionDate, accountId, dueDate?)
-- POST `/transactions/transfer` - cria transferência entre contas, gerando uma transação de débito e uma de crédito (body: debitAccountId, creditAccountId, categoryId, transactionItemId, transactionDate, dueDate, amount, settled)
+- POST `/transactions/transfer` - cria transferência entre contas, gerando uma transação de débito e uma de crédito (body: debitAccountId, creditAccountId, categoryId, transactionItemId, transactionDate, amount; opcionais: description, dueDate, settled)
 - POST `/transactions/copy` - copia lançamentos para competências futuras, com prévia via `dryRun` (body: transactionIds, targetMonths, dryRun?)
 - DELETE `/transactions/:id` - remove uma transação (204 No Content; 404 se não encontrada)
 - GET `/transactions/strategic-view` - retorna lista de transações do período com nomes resolvidos (query: startDate, endDate)

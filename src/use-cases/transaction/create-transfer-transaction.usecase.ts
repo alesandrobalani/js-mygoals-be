@@ -26,6 +26,10 @@ export class CreateTransferTransactionUseCase {
   async execute(payload: CreateTransferTransactionDto): Promise<TransferResult> {
     this.logger.log(`Creating transfer of ${payload.amount} from account ${payload.debitAccountId} to ${payload.creditAccountId}`, 'CreateTransferTransactionUseCase');
 
+    if (payload.debitAccountId === payload.creditAccountId) {
+      throw new BadRequestException('Source and destination accounts must be different');
+    }
+
     const category = await this.categoryRepository.findById(payload.categoryId);
     if (!category) {
       throw new BadRequestException(`Category with ID "${payload.categoryId}" not found`);
@@ -50,10 +54,14 @@ export class CreateTransferTransactionUseCase {
     }
 
     const now = new Date();
+    const transferId = randomUUID();
+    const dueDate = payload.dueDate ?? payload.transactionDate;
+    const settled = payload.settled ?? true;
+    const description = payload.description?.trim() || undefined;
 
     const debitTransaction = new Transaction(
       randomUUID(),
-      undefined,
+      description,
       payload.amount,
       TransactionType.EXPENSE,
       category,
@@ -61,13 +69,14 @@ export class CreateTransferTransactionUseCase {
       payload.transactionDate,
       debitAccount,
       now,
-      payload.dueDate,
-      payload.settled,
+      dueDate,
+      settled,
+      transferId,
     );
 
     const creditTransaction = new Transaction(
       randomUUID(),
-      undefined,
+      description,
       payload.amount,
       TransactionType.INCOME,
       category,
@@ -75,8 +84,9 @@ export class CreateTransferTransactionUseCase {
       payload.transactionDate,
       creditAccount,
       now,
-      payload.dueDate,
-      payload.settled,
+      dueDate,
+      settled,
+      transferId,
     );
 
     try {

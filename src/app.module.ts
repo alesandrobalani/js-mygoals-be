@@ -30,6 +30,8 @@ import { LoggingMiddleware } from './middleware/logging.middleware';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { AddIsTransferToCategory1704153600012 } from './database/migrations/1704153600012-AddIsTransferToCategory';
+import { AddTransferIdToTransaction1704153600013 } from './database/migrations/1704153600013-AddTransferIdToTransaction';
+import { SeedTransferCategory1704153600014 } from './database/migrations/1704153600014-SeedTransferCategory';
 
 const ALL_ENTITIES = [
   TransactionEntity,
@@ -67,6 +69,8 @@ const usePostgres = process.env.DB_MODE === 'postgres';
             AddTransactionDateIndex1704153600010,
             AddSettledTransactionColumn1704153600011,
             AddIsTransferToCategory1704153600012,
+            AddTransferIdToTransaction1704153600013,
+            SeedTransferCategory1704153600014,
           ],
           migrationsRun: false,
           synchronize: false,
