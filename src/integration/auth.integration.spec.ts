@@ -124,6 +124,9 @@ describe('Auth integration', () => {
       .expect(200);
 
     expect(res.body.email).toBe('me@example.com');
+    expect(res.body.name).toBe('Me User');
+    expect(res.body.id).toBeDefined();
+    expect(res.body).not.toHaveProperty('passwordHash');
   });
 
   it('should return 401 on /auth/me without token', async () => {

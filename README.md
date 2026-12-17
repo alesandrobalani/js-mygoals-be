@@ -105,7 +105,7 @@ A API utiliza JWT (JSON Web Tokens) com refresh token rotation e controle de ace
 
 ### Auth (qualquer usuário autenticado)
 - `POST /auth/logout` - revoga refresh token (body: refreshToken)
-- `GET /auth/me` - retorna dados do usuário autenticado
+- `GET /auth/me` - retorna dados do usuário autenticado (`id`, `email`, `name`, `role`, `updatedAt`)
 
 ### Recursos financeiros (roles `user` e `admin`)
 - POST `/transactions` - cria transação (body: description?, amount, type, categoryId, transactionItemId, transactionDate, accountId, dueDate?)

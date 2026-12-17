@@ -5,6 +5,7 @@ import { RegisterUseCase } from '../../use-cases/auth/register.usecase';
 import { LoginUseCase } from '../../use-cases/auth/login.usecase';
 import { RefreshTokenUseCase } from '../../use-cases/auth/refresh-token.usecase';
 import { LogoutUseCase } from '../../use-cases/auth/logout.usecase';
+import { GetMeUseCase } from '../../use-cases/auth/get-me.usecase';
 import { Public } from '../../auth/decorators/public.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
@@ -36,6 +37,7 @@ export class AuthController {
     private readonly loginUseCase: LoginUseCase,
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly logoutUseCase: LogoutUseCase,
+    private readonly getMeUseCase: GetMeUseCase,
   ) {}
 
   @Roles(UserRole.ADMIN)
@@ -98,6 +100,6 @@ export class AuthController {
 
   @Get('me')
   me(@CurrentUser() user: AuthenticatedUser) {
-    return user;
+    return this.getMeUseCase.execute(user.userId);
   }
 }

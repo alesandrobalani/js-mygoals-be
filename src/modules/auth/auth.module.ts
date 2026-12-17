@@ -7,6 +7,7 @@ import { RegisterUseCase } from '../../use-cases/auth/register.usecase';
 import { LoginUseCase } from '../../use-cases/auth/login.usecase';
 import { RefreshTokenUseCase } from '../../use-cases/auth/refresh-token.usecase';
 import { LogoutUseCase } from '../../use-cases/auth/logout.usecase';
+import { GetMeUseCase } from '../../use-cases/auth/get-me.usecase';
 import { TokenService } from '../../use-cases/auth/token.service';
 import { DatabaseModule } from '../database/database.module';
 
@@ -27,6 +28,7 @@ import { DatabaseModule } from '../database/database.module';
     LoginUseCase,
     RefreshTokenUseCase,
     LogoutUseCase,
+    GetMeUseCase,
   ],
 })
 export class AuthModule {}
